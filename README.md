@@ -26,6 +26,7 @@ The project was created as part of my journey in learning Python programming and
 * Generates a structured academic grade report
 
 
+
 ## 🛠️ Technologies Used
 
 * Python
