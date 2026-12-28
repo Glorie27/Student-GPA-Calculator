@@ -1,3 +1,12 @@
+GRADE_POINTS = {
+    "A": 5,
+    "B": 4,
+    "C": 3,
+    "D": 2,
+    "E": 1,
+    "F": 0
+}
+
 def grade_from_score(score):
     if score >= 70:
         return "A"
@@ -12,17 +21,10 @@ def grade_from_score(score):
     return "F"
 
 def grade_point(grade):
-    if grade == "A":
-        return 5
-    elif grade == "B":
-        return 4
-    elif grade == "C":
-        return 3
-    elif grade == "D":
-        return 2
-    elif grade == "E":
-        return 1
-    return 0
+    if grade not in GRADE_POINTS:
+        raise ValueError(f"Invalid grade: {grade}")
+    return GRADE_POINTS[grade]
+
 def get_integer(prompt, minimum=1):
     while True:
         try:
@@ -43,80 +45,151 @@ def get_score(prompt):
             pass
         print("Please enter a score from 0 to 100.")
 
-def main():
-    print("=" * 50)
-    print("        STUDENT GPA CALCULATOR")
-    print("=" * 50)
-
+def get_text(prompt):
     while True:
-        full_name = input("Enter your full name: ").strip().title()
+        value = input(prompt).strip()
 
-        if full_name:
-            break
+        if value:
+            return value
 
-        print("Name cannot be empty.")
-    print(f"\nGrade report for {full_name}")
-    level = get_integer("Enter your level: ")
-    semester = get_integer("Enter your semester (1 or 2): ")
-    while semester not in (1, 2):
-        semester = get_integer("Semester must be 1 or 2. Enter it again: ")
-    course_count = get_integer("Enter number of courses taken: ")
+        print("This field cannot be empty.")
 
-    course_list = []
-    for course_number in range(1, course_count + 1):
-        while True:
-            course_name = input(
-                f"Enter course {course_number} name: "
-            ).strip().upper()
-
-            if course_name:
-                break
-
-            print("Course name cannot be empty.")
-        while True:
-            course_code = input(
-                f"Enter course {course_number} code: "
-            ).strip().upper()
-
-            if course_code:
-                break
-
-            print("Course code cannot be empty.")
-        course_unit = get_integer(f"Enter units for {course_code}: ", minimum=1)
-        course_score = get_score(f"Enter score for {course_code} (0-100): ")
-        course_list.append((course_code, course_name, course_unit, course_score))
-
-    total_units = sum(course_unit for _, _, course_unit, _ in course_list)
+def calculate_gpa(courses):
+    if not courses:
+        raise ValueError("At least one course is required.")
+    total_units = 0
     total_grade_points = 0
     courses_passed = 0
     courses_failed = 0
-    credit_unit_earned = 0
+    credit_units_earned = 0
 
-    print(f"\nGrade report for {full_name}")
-    print(f"Level {level}, Semester {semester}")
-    print("-" * 45)
-    for course_code, course_name, course_unit, course_score in course_list:
-        grade = grade_from_score(course_score)
+    course_results = []
+
+    for course in courses:
+        course_unit = course["credit_unit"]
+        score = course["score"]
+
+        grade = grade_from_score(score)
         point = grade_point(grade)
-        total_grade_points += point * course_unit
+
+        quality_points = point * course_unit
+
+        total_units += course_unit
+        total_grade_points += quality_points
+
         if grade == "F":
             courses_failed += 1
         else:
             courses_passed += 1
-            credit_unit_earned += course_unit
+            credit_units_earned += course_unit
+
+        result = {
+            **course,
+            "grade": grade,
+            "grade_point": point,
+            "quality_points": quality_points,
+        }
+        course_results.append(result)
+
+    gpa = total_grade_points / total_units
+
+    return {
+        "gpa": gpa,
+        "total_units": total_units,
+        "total_grade_points": total_grade_points,
+        "courses_passed": courses_passed,
+        "courses_failed": courses_failed,
+        "credit_units_earned": credit_units_earned,
+        "course_results": course_results
+    }
+def collect_courses(course_count):
+
+    courses = []
+
+    for course_number in range(1, course_count + 1):
+        print(f"\n--- COURSE {course_number} ---")
+
+        course_name = get_text("Course name: ").upper()
+        course_code = get_text("Course code: ").upper()
+
+        credit_unit = get_integer("Credit units: ", minimum=1)
+
+        score = get_score("Enter score (0-100): ")
+
+        course = {
+            "course_code": course_code,
+            "course_name": course_name,
+            "credit_unit": credit_unit,
+            "score": score,
+        }
+
+        courses.append(course)
+
+    return courses
+
+def display_report(student, results):
+
+    print("\n" + "=" * 60)
+    print("                 STUDENT GRADE REPORT")
+    print("=" * 60)
+
+    print(f"Student: {student['full_name']}")
+    print(f"Level: {student['level']}")
+    print(f"Semester: {student['semester']}")
+
+    print("-" * 60)
+
+    for course in results["course_results"]:
         print(
-            f"{course_code} ({course_name}): {course_score:.1f}% | "
-            f"{course_unit} unit(s) | Grade {grade} | Grade Point {point}"
+            f"{course['course_code']} | "
+            f"{course['course_name']} | "
+            f"{course['credit_unit']} Units | "
+            f"{course['score']:.1f}% | "
+            f"Grade: {course['grade']} | "
+            f"Point: {course['grade_point']}"
         )
-    gpa = total_grade_points / total_units if total_units > 0 else 0
-    print("-" * 45)
-    print(f"Total Courses: {course_count}")
-    print(f"Courses Passed: {courses_passed}")
-    print(f"Courses Failed: {courses_failed}")
-    print(f"Total Credit Units: {total_units}")
-    print(f"Credit Units Earned: {credit_unit_earned}")
-    print(f"Total Grade Points: {total_grade_points}")
-    print(f"GPA: {gpa:.2f}/5.00")
+
+    print("-" * 60)
+
+    print(f"Total Courses: {len(results['course_results'])}")
+    print(f"Courses Passed: {results['courses_passed']}")
+    print(f"Courses Failed: {results['courses_failed']}")
+
+    print(f"Total Credit Units: {results['total_units']}")
+
+    print(f"Credit Units Earned: {results['credit_units_earned']}")
+
+    print(f"Total Quality Points: {results['total_grade_points']}")
+
+    print("-" * 60)
+
+    print(f"SEMESTER GPA: {results['gpa']:.2f}/5.00")
+
+    print("=" * 60)
+
+def main():
+    print("=" * 60)
+    print("        STUDENT GPA CALCULATOR")
+    print("=" * 60)
+
+    student = {
+        "full_name": get_text("Enter your full name: ").title(),
+        "level": get_integer("Enter your level: "),
+        "semester": get_integer("Enter semester (1 or 2): "),
+    }
+
+    while student["semester"] not in (1, 2):
+        print("Invalid semester. Choose 1 or 2.")
+
+        student["semester"] = get_integer("Enter semester: ")
+
+    course_count = get_integer("How many courses are you taking? ")
+
+    courses = collect_courses(course_count)
+
+    results = calculate_gpa(courses)
+
+    display_report(student, results)
 
 if __name__ == "__main__":
     main()
