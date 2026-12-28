@@ -12,13 +12,20 @@ The project was created as part of my journey in learning Python programming and
 
 * Collects student's name, level, and semester
 * Accepts multiple courses
-* Records course codes and credit units
+* Records course codes and course names
+* Records credit units for each course
 * Accepts scores between 0 and 100
 * Automatically determines letter grades
+* Converts letter grades to 5-point grade points
 * Calculates total credit units
-* Calculates average score
-* Displays a simple academic report
-* Includes input validation for user entries
+* Calculates total grade points
+* Calculates GPA on a 5.00 scale
+* Calculates courses passed and failed
+* Calculates credit units earned
+* Validates user input
+* Generates a structured academic grade report
+
+
 
 ## 🛠️ Technologies Used
 
