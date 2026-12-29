@@ -1,5 +1,28 @@
 const API_URL = "http://127.0.0.1:8000";
 
+// AUTHENTICATION
+const authSection = document.getElementById("authSection");
+const appContainer = document.getElementById("appContainer");
+
+const getToken = () => localStorage.getItem("access_token");
+
+function showLoginScreen() {
+    authSection.classList.remove("hidden");
+    appContainer.classList.add("hidden");
+}
+
+function showDashboard() {
+    authSection.classList.add("hidden");
+    appContainer.classList.remove("hidden");
+}
+
+function authHeaders() {
+    return {
+        Authorization: `Bearer ${getToken()}`,
+        "Content-Type": "application/json"
+    };
+}
+
 const studentTable = document.getElementById("studentTable");
 const dashboardStudentTable = document.getElementById("dashboardStudentTable");
 
@@ -186,7 +209,9 @@ async function loadStudents() {
 
     try {
 
-        const response = await fetch(`${API_URL}/students`);
+        const response = await fetch(`${API_URL}/students`, {
+            headers: authHeaders()
+        });
 
         if (!response.ok) {
             throw new Error("Unable to load students.");
@@ -749,11 +774,170 @@ async function checkBackend() {
 
 }
 
+// SWITCH BETWEEN LOGIN AND REGISTER
+document.getElementById("showRegister").addEventListener("click", () => {
+    document.getElementById("loginFormContainer").classList.add("hidden");
+    document.getElementById("registerFormContainer").classList.remove("hidden");
+});
+
+document.getElementById("showLogin").addEventListener("click", () => {
+    document.getElementById("registerFormContainer").classList.add("hidden");
+    document.getElementById("loginFormContainer").classList.remove("hidden");
+});
+
+
+// REGISTER
+document.getElementById("registerForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const message = document.getElementById("registerMessage");
+    message.textContent = "Creating your account...";
+
+    const payload = {
+        full_name: document.getElementById("registerName").value,
+        email: document.getElementById("registerEmail").value,
+        password: document.getElementById("registerPassword").value,
+        matric_number: document.getElementById("registerMatric").value
+    };
+
+    try {
+        const response = await fetch(`${API_URL}/auth/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Registration failed.");
+        }
+
+        localStorage.setItem("access_token", data.access_token);
+        window.location.reload();
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+});
+
+
+// LOGIN
+document.getElementById("loginForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const message = document.getElementById("loginMessage");
+    message.textContent = "Signing in...";
+
+    const payload = {
+        email: document.getElementById("loginEmail").value,
+        password: document.getElementById("loginPassword").value
+    };
+
+    try {
+        const response = await fetch(`${API_URL}/auth/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Login failed.");
+        }
+
+        localStorage.setItem("access_token", data.access_token);
+
+        await initializeApp();
+
+    } catch (error) {
+        message.textContent = error.message;
+    }
+});
+
 
 // --------------------------------
 // INITIALISE APPLICATION
 // --------------------------------
 
-loadStudents();
+async function initializeApp() {
+    const token = getToken();
 
-checkBackend();
+    if (!token) {
+        showLoginScreen();
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API_URL}/students`, {
+            headers: authHeaders()
+        });
+
+        if (!response.ok) {
+            localStorage.removeItem("access_token");
+            showLoginScreen();
+            return;
+        }
+
+        const students = await response.json();
+
+        if (!students.length) {
+            throw new Error("Student profile not found.");
+        }
+
+        showDashboard();
+        await loadStudents();
+        checkBackend();
+
+    } catch (error) {
+        console.error("Initialization error:", error);
+        showLoginScreen();
+    }
+}
+
+initializeApp();
+
+// LOGOUT
+const logoutButton = document.getElementById("logoutButton");
+
+if (logoutButton) {
+    logoutButton.addEventListener("click", () => {
+        localStorage.removeItem("access_token");
+        showLoginScreen();
+    });
+}
+
+
+// SCHOLARTRACK THEME SWITCHER
+
+const darkStylesheet = document.getElementById("darkModeStylesheet");
+
+const themeButtons = [
+    document.getElementById("themeToggle"),
+    document.getElementById("authThemeToggle")
+].filter(Boolean);
+
+const savedTheme = localStorage.getItem("scholartrack-theme") || "dark";
+
+function applyTheme(theme) {
+    darkStylesheet.disabled = theme !== "dark";
+
+    themeButtons.forEach(button => {
+        button.textContent =
+            theme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
+    });
+
+    localStorage.setItem("scholartrack-theme", theme);
+}
+
+applyTheme(savedTheme);
+
+themeButtons.forEach(button => {
+    button.addEventListener("click", () => {
+        const currentTheme =
+            darkStylesheet.disabled ? "light" : "dark";
+
+        applyTheme(currentTheme === "dark" ? "light" : "dark");
+    });
+});

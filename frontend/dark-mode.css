@@ -1,0 +1,717 @@
+/* ==========================================
+   SCHOLARTRACK — CRIMSON TECH REDESIGN
+   ========================================== */
+
+:root {
+    --background: #090909;
+    --surface: #141414;
+    --surface-soft: #1b1b1b;
+
+    --plum: #f5f5f5;
+    --plum-light: #dedede;
+
+    --rose: #ed2638;
+    --rose-light: rgba(237, 38, 56, 0.13);
+
+    --lavender: #a6a6a6;
+    --lavender-light: #252525;
+
+    --sage: #54c58b;
+    --sage-light: rgba(84, 197, 139, 0.13);
+
+    --gold: #e9b44c;
+    --gold-light: rgba(233, 180, 76, 0.13);
+
+    --text: #f0f0f0;
+    --muted: #a0a0a0;
+    --border: #303030;
+
+    --shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+body {
+    font-family: "Inter", sans-serif;
+    background:
+        radial-gradient(circle at 85% 12%, rgba(237, 38, 56, .09), transparent 25%),
+        radial-gradient(circle at 10% 85%, rgba(237, 38, 56, .06), transparent 25%),
+        #090909;
+    color: var(--text);
+    font-size: 15px;
+    position: relative;
+}
+
+/* GEOMETRIC BACKGROUND */
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    opacity: .22;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
+    background-size: 55px 55px;
+}
+
+body::after {
+    content: "";
+    position: fixed;
+    width: 420px;
+    height: 420px;
+    right: -170px;
+    top: 120px;
+    border: 1px solid rgba(237, 38, 56, .18);
+    border-radius: 50%;
+    box-shadow:
+        0 0 0 45px rgba(237, 38, 56, .025),
+        0 0 0 95px rgba(237, 38, 56, .02);
+    pointer-events: none;
+    z-index: -1;
+}
+
+.app-container {
+    background: transparent;
+}
+
+/* SIDEBAR */
+
+.sidebar {
+    background: #0c0c0c;
+    border-right: 1px solid #292929;
+    padding: 32px 21px;
+}
+
+.brand-icon {
+    background: linear-gradient(145deg, #ff394c, #a90016);
+    border-radius: 11px;
+    font-family: "Space Grotesk", sans-serif;
+    font-weight: 700;
+    box-shadow: 0 0 25px rgba(237, 38, 56, .25);
+}
+
+.brand h2 {
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 23px;
+    color: white;
+}
+
+.brand h2 span {
+    color: var(--rose);
+}
+
+.brand small {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: #888;
+}
+
+.sidebar-label {
+    font-size: 11px;
+    color: #888;
+}
+
+.nav-link {
+    font-size: 14px;
+    padding: 15px 13px;
+    border-radius: 8px;
+    color: #aaa;
+}
+
+.nav-link:hover {
+    background: #1b1b1b;
+    color: white;
+}
+
+.nav-link.active {
+    background: rgba(237, 38, 56, .13);
+    color: #ff5262;
+    border-left: 3px solid #ed2638;
+}
+
+.upgrade-card {
+    background: linear-gradient(145deg, #1b1113, #111);
+    border-color: #492026;
+}
+
+.upgrade-card h3 {
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 19px;
+}
+
+.upgrade-card p {
+    font-size: 13px;
+}
+
+.avatar,
+.top-avatar {
+    background: #ed2638;
+    color: white;
+}
+
+/* LOGOUT */
+
+.logout-button {
+    color: #ff6673;
+    border-color: #472127;
+    font-size: 14px;
+    background: #160d0f;
+}
+
+.logout-button:hover {
+    background: #351116;
+}
+
+/* MAIN CONTENT */
+
+.main-content {
+    background: transparent;
+}
+
+.topbar {
+    border-color: var(--border);
+}
+
+.breadcrumb {
+    font-size: 14px;
+}
+
+.breadcrumb strong {
+    color: white;
+}
+
+.search-box {
+    background: #171717;
+    border-color: #333;
+    height: 45px;
+    width: 280px;
+}
+
+.search-box input {
+    background: transparent;
+    color: white;
+    font-size: 14px;
+}
+
+.search-box kbd {
+    background: #292929;
+    color: #bbb;
+}
+
+.icon-button {
+    background: #171717;
+    border-color: #333;
+    color: white;
+}
+
+/* HEADINGS */
+
+h1 {
+    font-family: "Space Grotesk", sans-serif;
+    color: white;
+    font-size: clamp(30px, 3vw, 42px);
+    letter-spacing: -1.5px;
+}
+
+h1 span {
+    color: var(--rose);
+}
+
+.eyebrow,
+.section-kicker {
+    color: #ff4658;
+    font-size: 12px;
+    letter-spacing: 2px;
+}
+
+.eyebrow-dot {
+    background: var(--rose);
+    box-shadow: 0 0 12px var(--rose);
+}
+
+.welcome-section p,
+.page-heading p {
+    color: #aaa;
+    font-size: 15px;
+    line-height: 1.8;
+}
+
+/* BUTTONS */
+
+.primary-button {
+    background: #ed2638;
+    color: white;
+    padding: 15px 22px;
+    border-radius: 8px;
+    font-size: 14px;
+    box-shadow: 0 5px 22px rgba(237, 38, 56, .2);
+}
+
+.primary-button:hover {
+    background: #ff4052;
+    box-shadow: 0 5px 28px rgba(237, 38, 56, .35);
+}
+
+.secondary-button {
+    background: #1a1a1a;
+    border-color: #393939;
+    color: white;
+    font-size: 14px;
+}
+
+/* STATISTICS */
+
+.stats-grid {
+    gap: 20px;
+}
+
+.stat-card {
+    background: linear-gradient(145deg, #191919, #111);
+    border: 1px solid #303030;
+    border-radius: 13px;
+    padding: 25px;
+    transition: .25s;
+}
+
+.stat-card:hover,
+.content-card:hover {
+    border-color: rgba(237, 38, 56, .4);
+}
+
+.stat-top {
+    color: #aaa;
+    font-size: 13px;
+}
+
+.stat-icon {
+    background: rgba(237, 38, 56, .12);
+    color: #ff5262;
+}
+
+.stat-card h2 {
+    color: white;
+    font-size: 34px;
+}
+
+.stat-card small {
+    color: #999;
+    font-size: 13px;
+}
+
+.accent-card {
+    background: linear-gradient(145deg, #271114, #151010);
+    border-color: #552027;
+}
+
+/* CONTENT CARDS */
+
+.content-card {
+    background: #141414;
+    border: 1px solid #303030;
+    border-radius: 13px;
+    box-shadow: var(--shadow);
+    padding: 26px;
+}
+
+.card-heading h3,
+.directory-toolbar h3 {
+    font-family: "Space Grotesk", sans-serif;
+    color: white;
+    font-size: 20px;
+}
+
+.text-link {
+    color: #ff5262;
+    font-size: 13px;
+}
+
+/* TABLES */
+
+th {
+    color: #999;
+    font-size: 12px;
+    padding: 15px 12px;
+    border-color: #303030;
+}
+
+td {
+    color: #ccc;
+    font-size: 14px;
+    padding: 17px 12px;
+    border-color: #292929;
+}
+
+.student-name {
+    color: white;
+}
+
+.student-initial {
+    background: rgba(237, 38, 56, .15);
+    color: #ff5262;
+}
+
+.level-badge {
+    background: #292929;
+    color: #ff6472;
+    font-size: 11px;
+}
+
+.empty-state {
+    color: #999;
+}
+
+/* QUICK ACTIONS */
+
+.action-item {
+    border-color: #292929;
+}
+
+.action-item strong {
+    color: white;
+    font-size: 14px;
+}
+
+.action-item small {
+    color: #999;
+    font-size: 12px;
+}
+
+.action-icon {
+    background: #252525;
+    color: #ff5262;
+}
+
+.action-item>span {
+    color: #ff5262;
+}
+
+/* LOWER CARDS */
+
+.insight-card {
+    background: linear-gradient(120deg, #291114, #171112);
+    border: 1px solid #542127;
+}
+
+.insight-card h3 {
+    font-family: "Space Grotesk", sans-serif;
+    color: white;
+    font-size: 28px;
+}
+
+.insight-card p {
+    color: #bbb;
+    font-size: 14px;
+}
+
+.insight-decoration {
+    color: rgba(237, 38, 56, .13);
+}
+
+.system-card>p {
+    color: #aaa;
+    font-size: 13px;
+}
+
+.system-status {
+    color: white;
+    font-size: 14px;
+}
+
+.system-divider {
+    background: #303030;
+}
+
+.system-footer {
+    color: #999;
+    font-size: 12px;
+}
+
+/* DIRECTORY */
+
+.directory-toolbar small {
+    color: #999;
+    font-size: 13px;
+}
+
+.directory-search {
+    background: #1a1a1a;
+    border-color: #393939;
+    color: white;
+    font-size: 14px;
+}
+
+.action-delete {
+    background: #351116;
+    color: #ff6472;
+    font-size: 12px;
+}
+
+/* GPA CALCULATOR */
+
+.course-row input {
+    background: #1b1b1b;
+    color: white;
+    border-color: #383838;
+    padding: 14px;
+    font-size: 14px;
+}
+
+.course-row input::placeholder,
+.search-box input::placeholder {
+    color: #888;
+}
+
+.result-card {
+    background: linear-gradient(145deg, #201114, #141414);
+    border-color: #492026;
+}
+
+.result-circle {
+    border-color: rgba(237, 38, 56, .3);
+    outline-color: #ed2638;
+}
+
+.result-circle strong {
+    color: white;
+    font-size: 42px;
+}
+
+.result-card h3 {
+    color: white;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 23px;
+}
+
+.result-card>p {
+    color: #aaa;
+    font-size: 13px;
+}
+
+.result-details {
+    border-color: #393939;
+}
+
+.result-details div {
+    font-size: 13px;
+}
+
+.result-details span {
+    color: #aaa;
+}
+
+.result-details strong {
+    color: white;
+}
+
+/* OTHER PAGES */
+
+.tool-card h3,
+.settings-card h3 {
+    color: white;
+    font-size: 21px;
+}
+
+.tool-card p,
+.settings-card p {
+    color: #aaa;
+    font-size: 14px;
+}
+
+.tool-card>span {
+    color: #ff5262;
+    font-size: 13px;
+}
+
+.tool-icon {
+    background: #291114;
+    color: #ff5262;
+}
+
+/* MODALS */
+
+.modal-overlay {
+    background: rgba(0, 0, 0, .82);
+}
+
+.modal {
+    background: #171717;
+    border: 1px solid #393939;
+}
+
+.modal-header h2 {
+    color: white;
+    font-family: "Space Grotesk", sans-serif;
+}
+
+.modal-description {
+    color: #aaa;
+    font-size: 14px;
+}
+
+.modal form label {
+    color: #ddd;
+    font-size: 13px;
+}
+
+.modal form input,
+.modal form select {
+    background: #222;
+    border-color: #393939;
+    color: white;
+    font-size: 14px;
+}
+
+.close-button {
+    background: #292929;
+    color: white;
+}
+
+.footer {
+    border-color: #303030;
+    color: #888;
+    font-size: 12px;
+}
+
+/* AUTHENTICATION SCREEN */
+
+.auth-container {
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 15% 20%, rgba(237, 38, 56, .15), transparent 30%),
+        radial-gradient(circle at 85% 80%, rgba(237, 38, 56, .1), transparent 30%),
+        #090909;
+}
+
+.auth-container::before {
+    content: "";
+    position: absolute;
+    width: 500px;
+    height: 500px;
+    border: 1px solid rgba(237, 38, 56, .2);
+    border-radius: 50%;
+    top: -220px;
+    left: -150px;
+    box-shadow:
+        0 0 0 50px rgba(237, 38, 56, .025),
+        0 0 0 100px rgba(237, 38, 56, .02);
+    pointer-events: none;
+}
+
+.auth-card {
+    position: relative;
+    z-index: 1;
+    background: rgba(20, 20, 20, .96);
+    border: 1px solid #393939;
+    border-radius: 16px;
+    box-shadow: 0 20px 80px rgba(0, 0, 0, .6);
+    padding: 45px;
+}
+
+.auth-brand h1 {
+    color: white;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 34px;
+}
+
+.auth-brand p {
+    color: #999;
+    font-size: 11px;
+}
+
+.auth-card h2 {
+    color: white;
+    font-size: 27px;
+}
+
+.auth-card>div>p {
+    color: #aaa;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.auth-card label {
+    color: #ddd;
+    font-size: 13px;
+}
+
+.auth-card input {
+    background: #202020;
+    border-color: #393939;
+    color: white;
+    padding: 15px;
+    font-size: 15px;
+}
+
+.auth-card input::placeholder {
+    color: #888;
+}
+
+.auth-switch {
+    color: #aaa;
+    font-size: 13px;
+}
+
+.auth-switch button {
+    color: #ff5262;
+    font-size: 13px;
+}
+
+/* READABILITY AND ACCESSIBILITY */
+
+input,
+select,
+textarea {
+    font-family: "Inter", sans-serif;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+    outline: 2px solid #ed2638;
+    outline-offset: 3px;
+}
+
+::selection {
+    background: #ed2638;
+    color: white;
+}
+
+/* RESPONSIVE ADJUSTMENTS */
+
+@media (max-width: 750px) {
+    .main-content {
+        background: transparent;
+    }
+
+    .menu-button {
+        color: white;
+    }
+
+    .sidebar {
+        background: #0c0c0c;
+        box-shadow: 10px 0 40px rgba(0, 0, 0, .5);
+    }
+
+    .welcome-section p,
+    .page-heading p {
+        font-size: 14px;
+    }
+
+    .auth-card {
+        padding: 30px 24px;
+    }
+}
+
+.theme-toggle {
+    background: #1b1b1b;
+    color: white;
+    border: 1px solid #393939;
+}
+
+.theme-toggle:hover {
+    background: #351116;
+    border-color: #ed2638;
+}

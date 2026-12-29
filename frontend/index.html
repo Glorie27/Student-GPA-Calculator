@@ -8,17 +8,98 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
     <link
-        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap"
         rel="stylesheet">
 
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="dark-mode.css" id="darkModeStylesheet">
 </head>
 
 <body>
 
-    <div class="app-container">
+    <!-- AUTHENTICATION -->
+    <section id="authSection" class="auth-container">
+        <button id="authThemeToggle" class="theme-toggle auth-theme-toggle" type="button">
+            ☀️ Light Mode
+        </button>
+    
+        <div class="auth-card">
+    
+            <div class="auth-brand">
+                <div class="brand-icon">S</div>
+                <h1>scholartrack<span>.</span></h1>
+                <p>YOUR ACADEMIC JOURNEY, ORGANised.</p>
+            </div>
+    
+            <div id="loginFormContainer">
+    
+                <h2>Welcome back.</h2>
+                <p>Sign in to access your academic dashboard.</p>
+    
+                <form id="loginForm">
+    
+                    <label>Email address</label>
+                    <input type="email" id="loginEmail" required>
+    
+                    <label>Password</label>
+                    <input type="password" id="loginPassword" required>
+    
+                    <div id="loginMessage" class="message"></div>
+    
+                    <button type="submit" class="primary-button">
+                        Sign in →
+                    </button>
+    
+                </form>
+    
+                <p class="auth-switch">
+                    New to ScholarTrack?
+                    <button type="button" id="showRegister">Create an account</button>
+                </p>
+    
+            </div>
+    
+    
+            <div id="registerFormContainer" class="hidden">
+    
+                <h2>Create your account.</h2>
+                <p>Start organising your academic journey.</p>
+    
+                <form id="registerForm">
+    
+                    <label>Full name</label>
+                    <input type="text" id="registerName" required>
+    
+                    <label>Email address</label>
+                    <input type="email" id="registerEmail" required>
+    
+                    <label>Password</label>
+                    <input type="password" id="registerPassword" minlength="8" required>
+    
+                    <label>Matriculation number</label>
+                    <input type="text" id="registerMatric" required>
+    
+                    <div id="registerMessage" class="message"></div>
+    
+                    <button type="submit" class="primary-button">
+                        Create account →
+                    </button>
+    
+                </form>
+    
+                <p class="auth-switch">
+                    Already registered?
+                    <button type="button" id="showLogin">Sign in</button>
+                </p>
+    
+            </div>
+    
+        </div>
+    
+    </section>
+
+    <div class="app-container hidden" id="appContainer">
 
         <!-- SIDEBAR -->
         <aside class="sidebar" id="sidebar">
@@ -80,6 +161,10 @@
                 </div>
             </div>
 
+            <button id="logoutButton" class="logout-button">
+                ↪ Sign out
+            </button>
+
         </aside>
 
 
@@ -108,6 +193,11 @@
                     <div class="top-avatar">O</div>
 
                 </div>
+
+                <button id="themeToggle" class="theme-toggle" type="button">
+                    ☀️ Light Mode
+                </button>
+
 
             </header>
 

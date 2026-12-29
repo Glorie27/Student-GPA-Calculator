@@ -6,7 +6,14 @@ from sqlalchemy.exc import IntegrityError
 
 from app.calculator import calculate_gpa, calculate_cgpa
 from app.database import Base, engine, get_db
-from app.models import Student, StudentCourse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from app.models import User, Student, StudentCourse
+from app.auth import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    decode_access_token,
+)
 
 
 # CREATE DATABASE TABLES IF THEY DO NOT EXIST
@@ -19,6 +26,34 @@ app = FastAPI(
     description="A Student Academic Performance Management System",
     version="2.0.0",
 )
+security = HTTPBearer()
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+):
+    user_id = decode_access_token(credentials.credentials)
+
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+
+    user = db.get(User, user_id)
+
+    if user is None:
+        raise HTTPException(status_code=401, detail="User not found")
+
+    return user
+
+def get_current_student(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    student = db.query(Student).filter(Student.user_id == user.id).first()
+
+    if not student:
+        raise HTTPException(status_code=404, detail="Student profile not found")
+
+    return student
 
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -53,10 +88,25 @@ class StudentUpdate(BaseModel):
     level: int | None = Field(default=None, gt=0)
 
 
-class StudentResponse(StudentCreate):
+class StudentResponse(BaseModel):
     id: int
+    full_name: str
+    matric_number: str
+    department: str | None = None
+    level: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+class RegisterRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    email: str
+    password: str = Field(min_length=8)
+    matric_number: str = Field(min_length=1, max_length=30)
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
 
 
 # COURSE SCHEMAS
@@ -101,6 +151,8 @@ class GPARequest(BaseModel):
     courses: list[CourseInput] = Field(min_length=1)
 
 
+
+
 # ==========================================
 # HOME
 # ==========================================
@@ -121,56 +173,86 @@ def home():
 
 # REGISTER STUDENT
 
+@app.post("/auth/register", status_code=201)
+def register(data: RegisterRequest, db: Session = Depends(get_db)):
 
-@app.post("/students", response_model=StudentResponse, status_code=201)
-def create_student(student: StudentCreate, db: Session = Depends(get_db)):
-    new_student = Student(**student.model_dump())
+    existing_user = db.query(User).filter(User.email == data.email).first()
 
-    db.add(new_student)
+    if existing_user:
+        raise HTTPException(status_code=409, detail="Email already registered")
 
-    try:
-        db.commit()
-        db.refresh(new_student)
-        return new_student
+    user = User(
+        full_name=data.full_name,
+        email=data.email,
+        hashed_password=hash_password(data.password),
+    )
 
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(
-            status_code=409, detail="A student with this matric number already exists."
+    db.add(user)
+    db.flush()
+
+    student = (
+        db.query(Student).filter(Student.matric_number == data.matric_number).first()
+    )
+
+    if student:
+        if student.user_id is not None:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="Matric number already linked")
+
+        student.user_id = user.id
+        student.full_name = data.full_name
+    else:
+        student = Student(
+            user_id=user.id, full_name=data.full_name, matric_number=data.matric_number
         )
+        db.add(student)
 
+    db.commit()
+    db.refresh(user)
+
+    return {
+        "message": "Registration successful",
+        "access_token": create_access_token(user.id),
+        "token_type": "bearer",
+    }
+
+
+@app.post("/auth/login")
+def login(data: LoginRequest, db: Session = Depends(get_db)):
+
+    user = db.query(User).filter(User.email == data.email).first()
+
+    if not user or not verify_password(data.password, user.hashed_password):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    return {
+        "message": "Login successful",
+        "access_token": create_access_token(user.id),
+        "token_type": "bearer",
+    }
 
 # GET ALL STUDENTS
-
-
 @app.get("/students", response_model=list[StudentResponse])
-def get_students(db: Session = Depends(get_db)):
-    return db.scalars(select(Student)).all()
-
-
-# GET ONE STUDENT
-
+def get_students(
+    student: Student = Depends(get_current_student),
+):
+    return [student]
 
 @app.get("/students/{student_id}", response_model=StudentResponse)
-def get_student(student_id: int, db: Session = Depends(get_db)):
-    student = db.get(Student, student_id)
-
-    if student is None:
+def get_student(student_id: int, student: Student = Depends(get_current_student)):
+    if student.id != student_id:
         raise HTTPException(status_code=404, detail="Student not found.")
-
     return student
-
-
-# UPDATE STUDENT
 
 
 @app.patch("/students/{student_id}", response_model=StudentResponse)
 def update_student(
-    student_id: int, updates: StudentUpdate, db: Session = Depends(get_db)
+    student_id: int,
+    updates: StudentUpdate,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
 ):
-    student = db.get(Student, student_id)
-
-    if student is None:
+    if student.id != student_id:
         raise HTTPException(status_code=404, detail="Student not found.")
 
     update_data = updates.model_dump(exclude_unset=True)
@@ -182,7 +264,6 @@ def update_student(
         db.commit()
         db.refresh(student)
         return student
-
     except IntegrityError:
         db.rollback()
         raise HTTPException(
@@ -190,28 +271,19 @@ def update_student(
         )
 
 
-# DELETE STUDENT
-
-
 @app.delete("/students/{student_id}")
-def delete_student(student_id: int, db: Session = Depends(get_db)):
-    student = db.get(Student, student_id)
-
-    if student is None:
+def delete_student(
+    student_id: int,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    if student.id != student_id:
         raise HTTPException(status_code=404, detail="Student not found.")
-
-    # Delete associated courses first
-    courses = db.scalars(
-        select(StudentCourse).where(StudentCourse.student_id == student_id)
-    ).all()
-
-    for course in courses:
-        db.delete(course)
 
     db.delete(student)
     db.commit()
 
-    return {"message": "Student and associated course records deleted."}
+    return {"message": "Student profile and associated courses deleted."}
 
 
 # ==========================================
@@ -219,18 +291,20 @@ def delete_student(student_id: int, db: Session = Depends(get_db)):
 # ==========================================
 
 # REGISTER COURSE FOR STUDENT
-
-
+# ADD COURSE
 @app.post(
     "/students/{student_id}/courses", response_model=CourseResponse, status_code=201
 )
-def add_course(student_id: int, course: CourseCreate, db: Session = Depends(get_db)):
-    student = db.get(Student, student_id)
-
-    if student is None:
+def add_course(
+    student_id: int,
+    course: CourseCreate,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    if student.id != student_id:
         raise HTTPException(status_code=404, detail="Student not found.")
 
-    new_course = StudentCourse(student_id=student_id, **course.model_dump())
+    new_course = StudentCourse(student_id=student.id, **course.model_dump())
 
     db.add(new_course)
 
@@ -238,7 +312,6 @@ def add_course(student_id: int, course: CourseCreate, db: Session = Depends(get_
         db.commit()
         db.refresh(new_course)
         return new_course
-
     except IntegrityError:
         db.rollback()
         raise HTTPException(
@@ -247,27 +320,33 @@ def add_course(student_id: int, course: CourseCreate, db: Session = Depends(get_
         )
 
 
-# GET ALL COURSES FOR A STUDENT
-
-
+# GET ALL COURSES
 @app.get("/students/{student_id}/courses", response_model=list[CourseResponse])
-def get_student_courses(student_id: int, db: Session = Depends(get_db)):
-    student = db.get(Student, student_id)
-
-    if student is None:
+def get_student_courses(
+    student_id: int,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    if student.id != student_id:
         raise HTTPException(status_code=404, detail="Student not found.")
 
     return db.scalars(
-        select(StudentCourse).where(StudentCourse.student_id == student_id)
+        select(StudentCourse).where(StudentCourse.student_id == student.id)
     ).all()
 
 
 # GET ONE COURSE
-
-
 @app.get("/courses/{course_id}", response_model=CourseResponse)
-def get_course(course_id: int, db: Session = Depends(get_db)):
-    course = db.get(StudentCourse, course_id)
+def get_course(
+    course_id: int,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    course = db.scalars(
+        select(StudentCourse).where(
+            StudentCourse.id == course_id, StudentCourse.student_id == student.id
+        )
+    ).first()
 
     if course is None:
         raise HTTPException(status_code=404, detail="Course not found.")
@@ -276,11 +355,18 @@ def get_course(course_id: int, db: Session = Depends(get_db)):
 
 
 # UPDATE COURSE
-
-
 @app.patch("/courses/{course_id}", response_model=CourseResponse)
-def update_course(course_id: int, updates: CourseUpdate, db: Session = Depends(get_db)):
-    course = db.get(StudentCourse, course_id)
+def update_course(
+    course_id: int,
+    updates: CourseUpdate,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    course = db.scalars(
+        select(StudentCourse).where(
+            StudentCourse.id == course_id, StudentCourse.student_id == student.id
+        )
+    ).first()
 
     if course is None:
         raise HTTPException(status_code=404, detail="Course not found.")
@@ -294,7 +380,6 @@ def update_course(course_id: int, updates: CourseUpdate, db: Session = Depends(g
         db.commit()
         db.refresh(course)
         return course
-
     except IntegrityError:
         db.rollback()
         raise HTTPException(
@@ -304,11 +389,17 @@ def update_course(course_id: int, updates: CourseUpdate, db: Session = Depends(g
 
 
 # DELETE COURSE
-
-
 @app.delete("/courses/{course_id}")
-def delete_course(course_id: int, db: Session = Depends(get_db)):
-    course = db.get(StudentCourse, course_id)
+def delete_course(
+    course_id: int,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    course = db.scalars(
+        select(StudentCourse).where(
+            StudentCourse.id == course_id, StudentCourse.student_id == student.id
+        )
+    ).first()
 
     if course is None:
         raise HTTPException(status_code=404, detail="Course not found.")
@@ -317,6 +408,8 @@ def delete_course(course_id: int, db: Session = Depends(get_db)):
     db.commit()
 
     return {"message": "Course deleted successfully."}
+
+
 
 
 # ==========================================
@@ -353,27 +446,30 @@ def calculate_cgpa_endpoint(request: GPARequest):
 
 # CALCULATE STUDENT SEMESTER GPA FROM DATABASE
 
-
+# CALCULATE STUDENT SEMESTER GPA
 @app.get("/students/{student_id}/gpa")
 def calculate_student_gpa(
-    student_id: int, academic_session: str, semester: str, db: Session = Depends(get_db)
+    student_id: int,
+    academic_session: str,
+    semester: str,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student)
 ):
-    student = db.get(Student, student_id)
-
-    if student is None:
+    if student.id != student_id:
         raise HTTPException(status_code=404, detail="Student not found.")
 
     records = db.scalars(
         select(StudentCourse).where(
-            StudentCourse.student_id == student_id,
+            StudentCourse.student_id == student.id,
             StudentCourse.academic_session == academic_session,
-            StudentCourse.semester == semester,
+            StudentCourse.semester == semester
         )
     ).all()
 
     if not records:
         raise HTTPException(
-            status_code=404, detail="No courses found for this semester."
+            status_code=404,
+            detail="No courses found for this semester."
         )
 
     courses = [
@@ -381,7 +477,7 @@ def calculate_student_gpa(
             "course_code": record.course_code,
             "course_name": record.course_name,
             "credit_unit": record.credit_unit,
-            "score": record.score,
+            "score": record.score
         }
         for record in records
     ]
@@ -389,29 +485,34 @@ def calculate_student_gpa(
     return calculate_gpa(courses)
 
 
-# CALCULATE STUDENT CGPA FROM ALL STORED COURSES
-
-
+# CALCULATE STUDENT CGPA
 @app.get("/students/{student_id}/cgpa")
-def calculate_student_cgpa(student_id: int, db: Session = Depends(get_db)):
-    student = db.get(Student, student_id)
-
-    if student is None:
+def calculate_student_cgpa(
+    student_id: int,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student)
+):
+    if student.id != student_id:
         raise HTTPException(status_code=404, detail="Student not found.")
 
     records = db.scalars(
-        select(StudentCourse).where(StudentCourse.student_id == student_id)
+        select(StudentCourse).where(
+            StudentCourse.student_id == student.id
+        )
     ).all()
 
     if not records:
-        raise HTTPException(status_code=404, detail="No course records found.")
+        raise HTTPException(
+            status_code=404,
+            detail="No course records found."
+        )
 
     courses = [
         {
             "course_code": record.course_code,
             "course_name": record.course_name,
             "credit_unit": record.credit_unit,
-            "score": record.score,
+            "score": record.score
         }
         for record in records
     ]
