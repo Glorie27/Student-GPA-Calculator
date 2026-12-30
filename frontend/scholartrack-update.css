@@ -1,0 +1,342 @@
+/* ==========================================
+   SCHOLARTRACK — VISUAL DESIGN SYSTEM
+========================================== */
+
+/* LIGHT MODE */
+
+:root {
+    color-scheme: light;
+
+    --bg: #f5f3f5;
+    --surface: #ffffff;
+    --surface-alt: #faf7f9;
+    --text: #29232b;
+    --muted: #77717a;
+    --border: #e8e1e7;
+    --accent: #a64d78;
+    --accent-soft: #f6eaf0;
+    --sidebar: #ffffff;
+    --input: #ffffff;
+    --shadow: 0 8px 28px rgba(45, 30, 45, .05);
+}
+
+/* DARK MODE */
+
+body.dark-mode {
+    color-scheme: dark;
+
+    --bg: #121113;
+    --surface: #1d1b1f;
+    --surface-alt: #252227;
+    --text: #f3eff3;
+    --muted: #b0a8b2;
+    --border: #373139;
+    --accent: #dc82aa;
+    --accent-soft: #382432;
+    --sidebar: #171518;
+    --input: #252227;
+    --shadow: 0 8px 28px rgba(0, 0, 0, .18);
+}
+
+/* GLOBAL */
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    background: var(--bg) !important;
+    color: var(--text) !important;
+    font-family: "Inter", sans-serif;
+    transition: background .25s ease, color .25s ease;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+span,
+label,
+strong,
+small,
+td,
+th {
+    color: inherit;
+}
+
+.hidden {
+    display: none !important;
+}
+
+button,
+input,
+select {
+    font-family: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+/* SIDEBAR */
+
+.sidebar {
+    background: var(--sidebar) !important;
+    border-right: 1px solid var(--border) !important;
+    color: var(--text) !important;
+}
+
+.sidebar a,
+.sidebar button {
+    color: var(--muted);
+}
+
+.sidebar a:hover,
+.sidebar .active {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+}
+
+.sidebar .brand h2,
+.sidebar .brand small {
+    color: var(--text);
+}
+
+.sidebar-label {
+    color: var(--muted) !important;
+}
+
+/* MAIN CONTENT */
+
+.main-content {
+    background: var(--bg) !important;
+    color: var(--text) !important;
+}
+
+/* TOPBAR */
+
+.topbar {
+    background: transparent;
+    border-bottom: 1px solid var(--border);
+}
+
+.breadcrumb,
+.breadcrumb strong {
+    color: var(--text) !important;
+}
+
+/* CARDS */
+
+.content-card,
+.stat-card,
+.auth-card,
+.settings-card {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: var(--shadow);
+}
+
+.content-card p,
+.stat-card small,
+.page-heading p,
+.welcome-section p {
+    color: var(--muted) !important;
+}
+
+/* STATISTICS */
+
+.stat-card h2 {
+    color: var(--text) !important;
+}
+
+.stat-top {
+    color: var(--muted) !important;
+}
+
+/* HEADINGS */
+
+h1,
+h2,
+h3,
+h4 {
+    color: var(--text);
+}
+
+.welcome-section h1,
+.page-heading h1 {
+    color: var(--text) !important;
+}
+
+.welcome-section h1 span,
+.page-heading h1 span {
+    color: var(--accent) !important;
+}
+
+/* INPUTS */
+
+input,
+select,
+textarea {
+    background: var(--input) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border) !important;
+}
+
+input::placeholder {
+    color: var(--muted) !important;
+    opacity: .8;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3px rgba(166, 77, 120, .12);
+}
+
+/* BUTTONS */
+
+.primary-button {
+    background: var(--accent) !important;
+    color: #ffffff !important;
+    border: none;
+}
+
+.secondary-button {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+    border: 1px solid var(--border);
+}
+
+.theme-toggle {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border) !important;
+}
+
+/* TABLES */
+
+table {
+    color: var(--text) !important;
+}
+
+th {
+    color: var(--muted) !important;
+    border-bottom: 1px solid var(--border) !important;
+}
+
+td {
+    color: var(--text) !important;
+    border-bottom: 1px solid var(--border) !important;
+}
+
+.empty-state {
+    color: var(--muted) !important;
+}
+
+/* PROFILE */
+
+.profile-detail small,
+.settings-profile-grid small {
+    color: var(--muted) !important;
+}
+
+.profile-detail strong,
+.settings-profile-grid strong {
+    color: var(--text) !important;
+}
+
+/* FORMS */
+
+.auth-card label,
+.records-form label {
+    color: var(--text) !important;
+}
+
+.auth-card input,
+.records-form input,
+.records-form select {
+    color: var(--text) !important;
+}
+
+/* NAVIGATION */
+
+.action-item {
+    color: var(--text) !important;
+    border-bottom-color: var(--border) !important;
+}
+
+.action-item strong {
+    color: var(--text) !important;
+}
+
+.action-item small {
+    color: var(--muted) !important;
+}
+
+/* RESULT DISPLAY */
+
+.result-circle {
+    border-color: var(--accent-soft) !important;
+}
+
+.result-circle strong {
+    color: var(--accent) !important;
+}
+
+.result-details>div {
+    border-bottom-color: var(--border) !important;
+}
+
+/* UPGRADE CARD */
+
+.upgrade-card {
+    background: var(--accent-soft) !important;
+    color: var(--text) !important;
+}
+
+.upgrade-card h3,
+.upgrade-card p {
+    color: var(--text) !important;
+}
+
+/* AUTHENTICATION */
+
+.auth-container {
+    background: var(--bg) !important;
+}
+
+.auth-brand h1 {
+    color: var(--text) !important;
+}
+
+.auth-brand p {
+    color: var(--muted) !important;
+}
+
+/* MESSAGES */
+
+.message.success {
+    color: #38845d !important;
+}
+
+.message.error {
+    color: #d44e62 !important;
+}
+
+/* RESPONSIVENESS */
+
+@media (max-width: 760px) {
+    .sidebar {
+        background: var(--sidebar) !important;
+    }
+
+    .main-content {
+        background: var(--bg) !important;
+    }
+}

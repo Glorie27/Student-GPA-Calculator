@@ -1,943 +1,1089 @@
-const API_URL = "http://127.0.0.1:8000";
+/* ==========================================
+   SCHOLARTRACK
+   Frontend Application Logic
+========================================== */
 
-// AUTHENTICATION
-const authSection = document.getElementById("authSection");
-const appContainer = document.getElementById("appContainer");
+const API_BASE = "http://127.0.0.1:8000";
 
-const getToken = () => localStorage.getItem("access_token");
+let token = localStorage.getItem("scholartrack_token");
+let currentStudent = null;
+let allCourses = [];
+let editingCourseId = null;
 
-function showLoginScreen() {
-    authSection.classList.remove("hidden");
-    appContainer.classList.add("hidden");
+
+/* ==========================================
+   DOM HELPERS
+========================================== */
+
+const $ = (id) => document.getElementById(id);
+
+function showMessage(elementId, message, type = "error") {
+    const element = $(elementId);
+
+    if (!element) return;
+
+    element.textContent = message;
+    element.className = `message ${type}`;
 }
 
-function showDashboard() {
-    authSection.classList.add("hidden");
-    appContainer.classList.remove("hidden");
+function clearMessage(elementId) {
+    const element = $(elementId);
+
+    if (element) {
+        element.textContent = "";
+        element.className = "message";
+    }
 }
 
-function authHeaders() {
-    return {
-        Authorization: `Bearer ${getToken()}`,
-        "Content-Type": "application/json"
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[character]);
+}
+
+function gradeFromScore(score) {
+    if (score >= 70) return "A";
+    if (score >= 60) return "B";
+    if (score >= 50) return "C";
+    if (score >= 45) return "D";
+    if (score >= 40) return "E";
+    return "F";
+}
+
+function gradePoint(score) {
+    if (score >= 70) return 5;
+    if (score >= 60) return 4;
+    if (score >= 50) return 3;
+    if (score >= 45) return 2;
+    if (score >= 40) return 1;
+    return 0;
+}
+
+async function apiRequest(endpoint, options = {}) {
+    const headers = {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
     };
+
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${API_BASE}${endpoint}`, {
+        ...options,
+        headers
+    });
+
+    let data = {};
+
+    try {
+        data = await response.json();
+    } catch {
+        data = {};
+    }
+
+    if (!response.ok) {
+        if (response.status === 401) {
+            logout(false);
+        }
+
+        throw new Error(
+            data.detail || data.message || `Request failed (${response.status})`
+        );
+    }
+
+    return data;
 }
 
-const studentTable = document.getElementById("studentTable");
-const dashboardStudentTable = document.getElementById("dashboardStudentTable");
 
-let students = [];
+/* ==========================================
+   AUTHENTICATION
+========================================== */
+
+function showLoginForm() {
+    $("loginFormContainer")?.classList.remove("hidden");
+    $("registerFormContainer")?.classList.add("hidden");
+
+    clearMessage("loginMessage");
+    clearMessage("registerMessage");
+}
+
+function showRegisterForm() {
+    $("registerFormContainer")?.classList.remove("hidden");
+    $("loginFormContainer")?.classList.add("hidden");
+
+    clearMessage("loginMessage");
+    clearMessage("registerMessage");
+}
+
+$("showRegister")?.addEventListener("click", showRegisterForm);
+$("showLogin")?.addEventListener("click", showLoginForm);
 
 
-// --------------------------------
-// NAVIGATION
-// --------------------------------
+$("registerForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
 
-function showPage(pageId) {
+    const full_name = $("registerName").value.trim();
+    const email = $("registerEmail").value.trim();
+    const password = $("registerPassword").value;
+    const matric_number = $("registerMatric").value.trim();
 
-    const sections = document.querySelectorAll(".page-section");
+    if (!full_name || !email || !password || !matric_number) {
+        showMessage("registerMessage", "Please complete all fields.");
+        return;
+    }
 
-    sections.forEach(section => {
+    try {
+        showMessage("registerMessage", "Creating your account...", "success");
+
+        await apiRequest("/auth/register", {
+            method: "POST",
+            body: JSON.stringify({
+                full_name,
+                email,
+                password,
+                matric_number
+            })
+        });
+
+        showMessage(
+            "registerMessage",
+            "Account created successfully. You can now log in.",
+            "success"
+        );
+
+        $("registerForm").reset();
+
+        setTimeout(showLoginForm, 1500);
+
+    } catch (error) {
+        showMessage("registerMessage", error.message);
+    }
+});
+
+
+$("loginForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const email = $("loginEmail").value.trim();
+    const password = $("loginPassword").value;
+
+    try {
+        showMessage("loginMessage", "Signing you in...", "success");
+
+        const result = await apiRequest("/auth/login", {
+            method: "POST",
+            body: JSON.stringify({ email, password })
+        });
+
+        token = result.access_token;
+
+        localStorage.setItem("scholartrack_token", token);
+
+        await initializeApp();
+
+    } catch (error) {
+        showMessage("loginMessage", error.message);
+    }
+});
+
+
+/* ==========================================
+   APPLICATION INITIALIZATION
+========================================== */
+
+async function initializeApp() {
+    if (!token) {
+        showAuthentication();
+        return;
+    }
+
+    try {
+        const students = await apiRequest("/students");
+
+        if (!Array.isArray(students) || students.length === 0) {
+            throw new Error("Student profile could not be found.");
+        }
+
+        currentStudent = students[0];
+
+        showMainApp();
+
+        updateStudentProfile();
+
+        await loadCourses();
+
+        showPage("dashboard");
+
+        updateConnectionStatus(true);
+
+    } catch (error) {
+        console.error("Initialization error:", error);
+
+        updateConnectionStatus(false);
+
+        if (error.message.includes("401")) {
+            logout(false);
+        } else {
+            showAuthentication();
+            showMessage("loginMessage", error.message);
+        }
+    }
+}
+
+function showAuthentication() {
+    $("authSection")?.classList.remove("hidden");
+    $("appContainer")?.classList.add("hidden");
+}
+
+function showMainApp() {
+    $("authSection")?.classList.add("hidden");
+    $("appContainer")?.classList.remove("hidden");
+}
+
+
+/* ==========================================
+   STUDENT PROFILE
+========================================== */
+
+function updateStudentProfile() {
+    if (!currentStudent) return;
+
+    const name = currentStudent.full_name || "Student";
+    const matric = currentStudent.matric_number || "Not provided";
+    const department = currentStudent.department || "Not specified";
+
+    const levelValue =
+        currentStudent.level ??
+        currentStudent.academic_level ??
+        "";
+
+    const level = levelValue
+        ? `${String(levelValue).replace(/\s*Level/i, "")} Level`
+        : "Not yet set";
+
+    const initial = name.charAt(0).toUpperCase();
+
+    const profileFields = {
+        sidebarInitial: initial,
+        sidebarName: name,
+        sidebarMatric: matric,
+        dashboardStudentName: name,
+        profileFullName: name,
+        profileMatric: matric,
+        profileDepartment: department,
+        profileLevel: level,
+        dashboardLevel: levelValue
+            ? `${String(levelValue).replace(/\s*Level/i, "")}L`
+            : "Not set",
+        topInitial: initial,
+        breadcrumbName: name
+    };
+
+    Object.entries(profileFields).forEach(([id, value]) => {
+        if ($(id)) {
+            $(id).textContent = value;
+        }
+    });
+
+    if ($("settingsName")) {
+        $("settingsName").textContent = name;
+    }
+
+    if ($("settingsMatric")) {
+        $("settingsMatric").textContent = matric;
+    }
+
+    if ($("settingsDepartment")) {
+        $("settingsDepartment").textContent = department;
+    }
+
+    if ($("settingsLevel")) {
+        $("settingsLevel").textContent = level;
+    }
+
+    if ($("settingsEmail")) {
+        $("settingsEmail").value = currentStudent.email || "";
+    }
+}
+
+
+/* ==========================================
+   NAVIGATION
+========================================== */
+
+function showPage(pageName) {
+    document.querySelectorAll(".page-section").forEach(section => {
         section.classList.add("hidden");
     });
 
-    const selectedPage = document.getElementById(pageId);
+    const target = $(pageName);
 
-    if (selectedPage) {
-        selectedPage.classList.remove("hidden");
+    if (target) {
+        target.classList.remove("hidden");
     }
 
     document.querySelectorAll(".nav-link").forEach(link => {
         link.classList.toggle(
             "active",
-            link.getAttribute("href") === `#${pageId}`
+            link.getAttribute("href") === `#${pageName}`
         );
     });
 
-    const pageNames = {
+    const titles = {
         dashboard: "Dashboard",
-        students: "Students",
+        records: "Academic Records",
         calculator: "GPA Calculator",
-        "academic-tools": "Academic Tools",
         settings: "Settings",
         help: "Help Centre"
     };
 
-    document.getElementById("breadcrumbName").textContent =
-        pageNames[pageId] || "Dashboard";
+    const breadcrumb = $("currentPageName");
 
-    document.getElementById("sidebar").classList.remove("open");
+    if (breadcrumb) {
+        breadcrumb.textContent = titles[pageName] || "Dashboard";
+    }
 
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
+    $("sidebar")?.classList.remove("open");
+
+    if (pageName === "calculator") {
+        loadCalculatorHistory();
+    }
 }
-
 
 document.querySelectorAll(".nav-link").forEach(link => {
-
     link.addEventListener("click", event => {
-
         event.preventDefault();
 
-        const pageId = link.getAttribute("href").substring(1);
+        const page = link.getAttribute("href").replace("#", "");
 
-        showPage(pageId);
-
-        history.replaceState(null, "", `#${pageId}`);
-
+        showPage(page);
     });
-
 });
 
+$("menuButton")?.addEventListener("click", () => {
+    $("sidebar")?.classList.toggle("open");
+});
 
-document.querySelectorAll('a[href^="#"]').forEach(link => {
+// DASHBOARD SHORTCUTS
 
-    link.addEventListener("click", event => {
+const dashboardShortcuts = [
+    ["dashboardAddCourse", "records"],
+    ["dashboardCalculateGPA", "calculator"],
+    ["dashboardAccountSettings", "settings"]
+];
 
-        const pageId = link.getAttribute("href").substring(1);
+dashboardShortcuts.forEach(([buttonId, page]) => {
+    const button = document.getElementById(buttonId);
 
-        if (document.getElementById(pageId)?.classList.contains("page-section")) {
-
+    if (button) {
+        button.addEventListener("click", event => {
             event.preventDefault();
-
-            showPage(pageId);
-
-            history.replaceState(null, "", `#${pageId}`);
-
-        }
-
-    });
-
-});
-
-
-const initialPage = window.location.hash.substring(1);
-
-if (document.getElementById(initialPage)?.classList.contains("page-section")) {
-    showPage(initialPage);
-}
-
-
-// --------------------------------
-// MOBILE SIDEBAR
-// --------------------------------
-
-document.getElementById("menuButton").addEventListener("click", () => {
-    document.getElementById("sidebar").classList.toggle("open");
-});
-
-
-// --------------------------------
-// STUDENT MODAL
-// --------------------------------
-
-const modal = document.getElementById("studentModal");
-
-function openStudentForm() {
-    modal.classList.remove("hidden");
-}
-
-function closeStudentForm() {
-    modal.classList.add("hidden");
-    document.getElementById("studentForm").reset();
-    document.getElementById("formMessage").textContent = "";
-}
-
-document.getElementById("openStudentForm")
-    .addEventListener("click", openStudentForm);
-
-document.getElementById("quickAddStudent")
-    .addEventListener("click", openStudentForm);
-
-document.getElementById("studentPageAdd")
-    .addEventListener("click", openStudentForm);
-
-document.getElementById("closeModal")
-    .addEventListener("click", closeStudentForm);
-
-modal.addEventListener("click", event => {
-    if (event.target === modal) {
-        closeStudentForm();
+            showPage(page);
+        });
     }
 });
 
+/* ==========================================
+   COURSE RECORDS
+========================================== */
 
-// --------------------------------
-// NOTIFICATIONS / MESSAGES
-// --------------------------------
-
-function showMessage(elementId, message, type) {
-
-    const element = document.getElementById(elementId);
-
-    element.textContent = message;
-    element.className = `message ${type}`;
-
-}
-
-
-// --------------------------------
-// HTML SAFETY
-// --------------------------------
-
-function escapeHTML(value) {
-
-    return String(value ?? "").replace(/[&<>"']/g, character => {
-
-        const characters = {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#039;"
-        };
-
-        return characters[character];
-
-    });
-
-}
-
-
-// --------------------------------
-// LOAD STUDENTS
-// --------------------------------
-
-async function loadStudents() {
+async function loadCourses() {
+    if (!currentStudent) return;
 
     try {
+        allCourses = await apiRequest(
+            `/students/${currentStudent.id}/courses`
+        );
 
-        const response = await fetch(`${API_URL}/students`, {
-            headers: authHeaders()
-        });
-
-        if (!response.ok) {
-            throw new Error("Unable to load students.");
+        if (!Array.isArray(allCourses)) {
+            allCourses = [];
         }
 
-        students = await response.json();
+        renderCourses();
+        updateDashboard();
 
-        renderStudents(students);
-
-        document.getElementById("totalStudents").textContent =
-            students.length;
-
-        document.getElementById("totalRecords").textContent =
-            students.length;
-
-        document.getElementById("directoryCount").textContent =
-            `${students.length} registered students`;
-
-        document.getElementById("apiStatus").textContent =
-            "Connected successfully";
-
-        document.querySelector(".status-indicator").style.background =
-            "#7b9a88";
-
+    } catch (error) {
+        console.error("Could not load courses:", error);
+        showMessage("courseFormMessage", error.message);
     }
-
-    catch (error) {
-
-        console.error(error);
-
-        studentTable.innerHTML = `
-            <tr>
-                <td colspan="5" class="empty-state">
-                    Unable to connect to the backend.
-                </td>
-            </tr>
-        `;
-
-        dashboardStudentTable.innerHTML = `
-            <tr>
-                <td colspan="4" class="empty-state">
-                    Backend connection unavailable.
-                </td>
-            </tr>
-        `;
-
-        document.getElementById("apiStatus").textContent =
-            "Connection unavailable";
-
-        document.querySelector(".status-indicator").style.background =
-            "#c34e65";
-
-    }
-
 }
 
 
-// --------------------------------
-// DISPLAY STUDENTS
-// --------------------------------
+$("courseForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
 
-function renderStudents(studentList) {
+    const course = {
+        course_code: $("recordCourseCode").value.trim().toUpperCase(),
+        course_name: $("recordCourseName").value.trim(),
+        credit_unit: Number($("recordCreditUnit").value),
+        score: Number($("recordScore").value),
+        semester: $("recordSemester").value,
+        academic_session: $("recordSession").value.trim()
+    };
 
-    if (!studentList.length) {
+    if (
+        !course.course_code ||
+        !course.course_name ||
+        !course.academic_session ||
+        !Number.isFinite(course.credit_unit) ||
+        !Number.isFinite(course.score)
+    ) {
+        showMessage("courseFormMessage", "Please enter valid course details.");
+        return;
+    }
 
-        studentTable.innerHTML = `
+    if (course.credit_unit < 1 || course.score < 0 || course.score > 100) {
+        showMessage(
+            "courseFormMessage",
+            "Check the credit unit and score. Score must be between 0 and 100."
+        );
+        return;
+    }
+
+    try {
+        const isEditing = Boolean(editingCourseId);
+
+        const endpoint = isEditing
+            ? `/courses/${editingCourseId}`
+            : `/students/${currentStudent.id}/courses`;
+
+        await apiRequest(endpoint, {
+            method: isEditing ? "PATCH" : "POST",
+            body: JSON.stringify(course)
+        });
+
+        showMessage(
+            "courseFormMessage",
+            isEditing ? "Course updated successfully." : "Course saved successfully.",
+            "success"
+        );
+
+        resetCourseForm();
+
+        await loadCourses();
+
+    } catch (error) {
+        showMessage("courseFormMessage", error.message);
+    }
+});
+
+
+function renderCourses() {
+    const table = $("recordsTable");
+
+    if (!table) return;
+
+    const search = ($("recordsSearch")?.value || "").toLowerCase();
+
+    const session = $("recordsSessionFilter")?.value || "";
+    const semester = $("recordsSemesterFilter")?.value || "";
+
+    const filtered = allCourses.filter(course => {
+        const matchesSearch =
+            course.course_code.toLowerCase().includes(search) ||
+            course.course_name.toLowerCase().includes(search);
+
+        const matchesSession =
+            !session || course.academic_session === session;
+
+        const matchesSemester =
+            !semester || course.semester === semester;
+
+        return matchesSearch && matchesSession && matchesSemester;
+    });
+
+    const count = $("recordsCount");
+
+    if (count) {
+        count.textContent = `${filtered.length} course(s)`;
+    }
+
+    if (filtered.length === 0) {
+        table.innerHTML = `
             <tr>
-                <td colspan="5" class="empty-state">
-                    No students found.
-                </td>
-            </tr>
-        `;
-
-        dashboardStudentTable.innerHTML = `
-            <tr>
-                <td colspan="4" class="empty-state">
-                    No students registered yet.
+                <td colspan="8" class="empty-state">
+                    No course records found.
                 </td>
             </tr>
         `;
 
         return;
-
     }
 
-
-    studentTable.innerHTML = studentList.map(student => {
-
-        const name = escapeHTML(student.full_name);
-        const matric = escapeHTML(student.matric_number);
-        const department = escapeHTML(student.department || "Not specified");
-        const level = escapeHTML(student.level || "Not specified");
+    table.innerHTML = filtered.map(course => {
+        const grade = gradeFromScore(Number(course.score));
 
         return `
             <tr>
-
-                <td>
-                    <div class="student-name">
-                        <div class="student-initial">
-                            ${name.charAt(0).toUpperCase()}
-                        </div>
-                        ${name}
-                    </div>
-                </td>
-
-                <td>${matric}</td>
-
-                <td>${department}</td>
-
-                <td>
-                    <span class="level-badge">
-                        ${level}${student.level ? " Level" : ""}
-                    </span>
-                </td>
-
+                <td>${escapeHTML(course.course_code)}</td>
+                <td>${escapeHTML(course.course_name)}</td>
+                <td>${escapeHTML(course.credit_unit)}</td>
+                <td>${escapeHTML(course.score)}</td>
+                <td>${grade}</td>
+                <td>${escapeHTML(course.semester)}</td>
+                <td>${escapeHTML(course.academic_session)}</td>
                 <td>
                     <button
-                        class="action-delete"
-                        onclick="deleteStudent(${Number(student.id)})"
-                    >
+                        class="edit-record"
+                        data-action="edit"
+                        data-id="${course.id}">
+                        Edit
+                    </button>
+
+                    <button
+                        class="delete-record"
+                        data-action="delete"
+                        data-id="${course.id}">
                         Delete
                     </button>
                 </td>
-
             </tr>
         `;
-
     }).join("");
-
-
-    const recentStudents = studentList.slice(0, 5);
-
-    dashboardStudentTable.innerHTML = recentStudents.map(student => {
-
-        const name = escapeHTML(student.full_name);
-        const matric = escapeHTML(student.matric_number);
-        const department = escapeHTML(student.department || "Not specified");
-
-        return `
-            <tr>
-
-                <td>
-                    <div class="student-name">
-                        <div class="student-initial">
-                            ${name.charAt(0).toUpperCase()}
-                        </div>
-                        ${name}
-                    </div>
-                </td>
-
-                <td>${matric}</td>
-
-                <td>${department}</td>
-
-                <td>
-                    <span class="level-badge">
-                        ${escapeHTML(student.level || "N/A")}
-                    </span>
-                </td>
-
-            </tr>
-        `;
-
-    }).join("");
-
 }
 
 
-// --------------------------------
-// REGISTER STUDENT
-// --------------------------------
-
-document.getElementById("studentForm")
-    .addEventListener("submit", async event => {
-
-        event.preventDefault();
-
-        const student = {
-
-            full_name: document.getElementById("fullName").value.trim(),
-
-            matric_number: document.getElementById("matricNumber").value.trim(),
-
-            department: document.getElementById("department").value.trim() || null,
-
-            level: document.getElementById("level").value
-                ? Number(document.getElementById("level").value)
-                : null
-
-        };
+$("recordsSearch")?.addEventListener("input", renderCourses);
+$("recordsSessionFilter")?.addEventListener("change", renderCourses);
+$("recordsSemesterFilter")?.addEventListener("change", renderCourses);
 
 
-        try {
+$("recordsTable")?.addEventListener("click", async event => {
+    const button = event.target.closest("button[data-action]");
 
-            const response = await fetch(`${API_URL}/students`, {
+    if (!button) return;
 
-                method: "POST",
+    const courseId = Number(button.dataset.id);
+    const action = button.dataset.action;
 
-                headers: {
-                    "Content-Type": "application/json"
-                },
+    const course = allCourses.find(item => item.id === courseId);
 
-                body: JSON.stringify(student)
+    if (!course) return;
 
-            });
+    if (action === "edit") {
+        editCourse(course);
+    }
 
-
-            const data = await response.json();
-
-            if (!response.ok) {
-
-                throw new Error(
-                    data.detail || "Unable to register student."
-                );
-
-            }
+    if (action === "delete") {
+        await deleteCourse(courseId);
+    }
+});
 
 
-            showMessage(
-                "formMessage",
-                "Student registered successfully!",
-                "success"
-            );
+function editCourse(course) {
+    editingCourseId = course.id;
 
-            document.getElementById("studentForm").reset();
+    $("recordCourseCode").value = course.course_code;
+    $("recordCourseName").value = course.course_name;
+    $("recordCreditUnit").value = course.credit_unit;
+    $("recordScore").value = course.score;
+    $("recordSemester").value = course.semester;
+    $("recordSession").value = course.academic_session;
 
-            await loadStudents();
+    if ($("courseFormTitle")) {
+        $("courseFormTitle").textContent = "Edit Course";
+    }
 
-            setTimeout(() => {
-                closeStudentForm();
-            }, 1000);
+    if ($("courseFormKicker")) {
+        $("courseFormKicker").textContent = "UPDATE RECORD";
+    }
 
-        }
+    $("saveCourseButton").textContent = "Update Course";
 
-        catch (error) {
+    $("cancelEditButton")?.classList.remove("hidden");
 
-            showMessage(
-                "formMessage",
-                error.message,
-                "error"
-            );
-
-        }
-
+    $("courseForm")?.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
     });
+}
 
 
-// --------------------------------
-// DELETE STUDENT
-// --------------------------------
-
-async function deleteStudent(studentId) {
-
+async function deleteCourse(courseId) {
     const confirmed = confirm(
-        "Are you sure you want to delete this student and their records?"
+        "Are you sure you want to delete this course record?"
     );
 
     if (!confirmed) return;
 
-
     try {
+        await apiRequest(`/courses/${courseId}`, {
+            method: "DELETE"
+        });
 
-        const response = await fetch(
-            `${API_URL}/students/${studentId}`,
-            {
-                method: "DELETE"
-            }
-        );
+        await loadCourses();
 
-        if (!response.ok) {
-            const data = await response.json();
-            throw new Error(data.detail || "Unable to delete student.");
-        }
-
-        await loadStudents();
-
-        alert("Student deleted successfully.");
-
-    }
-
-    catch (error) {
-
+    } catch (error) {
         alert(error.message);
-
     }
-
 }
 
 
-// --------------------------------
-// STUDENT SEARCH
-// --------------------------------
+function resetCourseForm() {
+    $("courseForm")?.reset();
 
-function filterStudents(searchValue) {
+    editingCourseId = null;
 
-    const query = searchValue.toLowerCase().trim();
+    if ($("courseFormTitle")) {
+        $("courseFormTitle").textContent = "Add Course";
+    }
 
-    const filtered = students.filter(student => {
+    if ($("courseFormKicker")) {
+        $("courseFormKicker").textContent = "NEW RECORD";
+    }
 
-        return (
+    if ($("saveCourseButton")) {
+        $("saveCourseButton").textContent = "Save Course";
+    }
 
-            student.full_name.toLowerCase().includes(query) ||
+    $("cancelEditButton")?.classList.add("hidden");
 
-            student.matric_number.toLowerCase().includes(query) ||
-
-            (student.department || "").toLowerCase().includes(query)
-
-        );
-
-    });
-
-    renderStudents(filtered);
-
+    clearMessage("courseFormMessage");
 }
 
+$("cancelEditButton")?.addEventListener("click", resetCourseForm);
 
-document.getElementById("studentSearch")
-    .addEventListener("input", event => {
 
-        filterStudents(event.target.value);
+/* ==========================================
+   GPA CALCULATOR — ACADEMIC HISTORY
+========================================== */
 
-    });
+let calculatorCourses = [];
 
-
-document.getElementById("globalSearch")
-    .addEventListener("input", event => {
-
-        showPage("students");
-
-        document.getElementById("studentSearch").value =
-            event.target.value;
-
-        filterStudents(event.target.value);
-
-    });
-
-
-// --------------------------------
-// KEYBOARD SEARCH SHORTCUT
-// --------------------------------
-
-document.addEventListener("keydown", event => {
-
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-
-        event.preventDefault();
-
-        document.getElementById("globalSearch").focus();
-
-    }
-
-});
-
-
-// --------------------------------
-// ADD GPA COURSE INPUT
-// --------------------------------
-
-document.getElementById("addCourse")
-    .addEventListener("click", () => {
-
-        const courseInputs = document.getElementById("courseInputs");
-
-        const newRow = document.createElement("div");
-
-        newRow.className = "course-row";
-
-        newRow.innerHTML = `
-            <input type="text" class="course-code" placeholder="Course code">
-            <input type="text" class="course-name" placeholder="Course title">
-            <input type="number" class="course-unit" placeholder="Units" min="1" max="10">
-            <input type="number" class="course-score" placeholder="Score" min="0" max="100">
-        `;
-
-        courseInputs.appendChild(newRow);
-
-    });
-
-
-// --------------------------------
-// CALCULATE GPA
-// --------------------------------
-
-document.getElementById("calculateGPA")
-    .addEventListener("click", async () => {
-
-        const rows = document.querySelectorAll(".course-row");
-
-        const courses = [];
-
-        let valid = true;
-
-
-        rows.forEach(row => {
-
-            const courseCode = row.querySelector(".course-code").value.trim();
-
-            const courseName = row.querySelector(".course-name").value.trim();
-
-            const creditUnit = Number(row.querySelector(".course-unit").value);
-
-            const score = Number(row.querySelector(".course-score").value);
-
-
-            if (
-                !courseCode ||
-                !courseName ||
-                !row.querySelector(".course-unit").value ||
-                !row.querySelector(".course-score").value ||
-                !Number.isInteger(creditUnit) ||
-                creditUnit < 1 ||
-                creditUnit > 10 ||
-                !Number.isFinite(score) ||
-                score < 0 ||
-                score > 100
-            ) {
-
-                valid = false;
-
-            }
-
-
-            courses.push({
-
-                course_code: courseCode,
-
-                course_name: courseName,
-
-                credit_unit: creditUnit,
-
-                score: score
-
-            });
-
-        });
-
-
-        if (!valid) {
-
-            showMessage(
-                "calculatorMessage",
-                "Please complete every course field with valid values.",
-                "error"
-            );
-
-            return;
-
-        }
-
-
-        try {
-
-            const response = await fetch(`${API_URL}/calculate-gpa`, {
-
-                method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    courses: courses
-                })
-
-            });
-
-
-            const data = await response.json();
-
-            if (!response.ok) {
-
-                throw new Error(
-                    data.detail || "Unable to calculate GPA."
-                );
-
-            }
-
-
-            document.getElementById("gpaResult").textContent =
-                Number(data.gpa).toFixed(2);
-
-            document.getElementById("resultUnits").textContent =
-                data.total_units;
-
-            document.getElementById("resultPassed").textContent =
-                data.courses_passed;
-
-            document.getElementById("resultFailed").textContent =
-                data.courses_failed;
-
-
-            // DISPLAY COURSE RESULTS
-
-            const results = data.course_results || [];
-
-            document.getElementById("courseResults").innerHTML =
-                results.map(course => `
-
-                    <tr>
-                        <td>${escapeHTML(course.course_code)}</td>
-                        <td>${course.credit_unit}</td>
-                        <td>${course.score}</td>
-                        <td>${escapeHTML(course.grade)}</td>
-                        <td>${course.grade_point}</td>
-                    </tr>
-
-                `).join("");
-
-
-            document.getElementById("courseResultsCard")
-                .classList.remove("hidden");
-
-
-            showMessage(
-                "calculatorMessage",
-                "GPA calculated successfully!",
-                "success"
-            );
-
-        }
-
-        catch (error) {
-
-            showMessage(
-                "calculatorMessage",
-                error.message,
-                "error"
-            );
-
-        }
-
-    });
-
-
-// --------------------------------
-// API HEALTH CHECK
-// --------------------------------
-
-async function checkBackend() {
-
-    try {
-
-        const response = await fetch(`${API_URL}/health`);
-
-        if (!response.ok) {
-            throw new Error("Backend unavailable");
-        }
-
-        document.getElementById("apiStatus").textContent =
-            "Connected successfully";
-
-    }
-
-    catch {
-
-        document.getElementById("apiStatus").textContent =
-            "Connection unavailable";
-
-    }
-
+function getAvailableSessions() {
+    return [...new Set(
+        allCourses.map(course => course.academic_session)
+    )].filter(Boolean).sort().reverse();
 }
 
-// SWITCH BETWEEN LOGIN AND REGISTER
-document.getElementById("showRegister").addEventListener("click", () => {
-    document.getElementById("loginFormContainer").classList.add("hidden");
-    document.getElementById("registerFormContainer").classList.remove("hidden");
-});
+function populateCalculatorSessions() {
+    const sessionSelect = $("calculatorSession");
 
-document.getElementById("showLogin").addEventListener("click", () => {
-    document.getElementById("registerFormContainer").classList.add("hidden");
-    document.getElementById("loginFormContainer").classList.remove("hidden");
-});
+    if (!sessionSelect) return;
 
+    const sessions = getAvailableSessions();
 
-// REGISTER
-document.getElementById("registerForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
+    const dashboardSession = $("academicSessionSelect")?.value;
 
-    const message = document.getElementById("registerMessage");
-    message.textContent = "Creating your account...";
+    const previousValue = sessionSelect.value;
 
-    const payload = {
-        full_name: document.getElementById("registerName").value,
-        email: document.getElementById("registerEmail").value,
-        password: document.getElementById("registerPassword").value,
-        matric_number: document.getElementById("registerMatric").value
-    };
+    sessionSelect.innerHTML = "";
 
-    try {
-        const response = await fetch(`${API_URL}/auth/register`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
+    if (!sessions.length) {
+        sessionSelect.innerHTML =
+            `<option value="">No recorded sessions</option>`;
 
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.detail || "Registration failed.");
-        }
-
-        localStorage.setItem("access_token", data.access_token);
-        window.location.reload();
-
-    } catch (error) {
-        message.textContent = error.message;
-    }
-});
-
-
-// LOGIN
-document.getElementById("loginForm").addEventListener("submit", async (event) => {
-    event.preventDefault();
-
-    const message = document.getElementById("loginMessage");
-    message.textContent = "Signing in...";
-
-    const payload = {
-        email: document.getElementById("loginEmail").value,
-        password: document.getElementById("loginPassword").value
-    };
-
-    try {
-        const response = await fetch(`${API_URL}/auth/login`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.detail || "Login failed.");
-        }
-
-        localStorage.setItem("access_token", data.access_token);
-
-        await initializeApp();
-
-    } catch (error) {
-        message.textContent = error.message;
-    }
-});
-
-
-// --------------------------------
-// INITIALISE APPLICATION
-// --------------------------------
-
-async function initializeApp() {
-    const token = getToken();
-
-    if (!token) {
-        showLoginScreen();
         return;
     }
 
-    try {
-        const response = await fetch(`${API_URL}/students`, {
-            headers: authHeaders()
-        });
+    sessions.forEach(session => {
+        const option = document.createElement("option");
 
-        if (!response.ok) {
-            localStorage.removeItem("access_token");
-            showLoginScreen();
-            return;
-        }
+        option.value = session;
+        option.textContent = session;
 
-        const students = await response.json();
+        sessionSelect.appendChild(option);
+    });
 
-        if (!students.length) {
-            throw new Error("Student profile not found.");
-        }
-
-        showDashboard();
-        await loadStudents();
-        checkBackend();
-
-    } catch (error) {
-        console.error("Initialization error:", error);
-        showLoginScreen();
+    if (sessions.includes(previousValue)) {
+        sessionSelect.value = previousValue;
+    } else if (sessions.includes(dashboardSession)) {
+        sessionSelect.value = dashboardSession;
+    } else {
+        sessionSelect.value = sessions[0];
     }
 }
 
-initializeApp();
+function loadCalculatorHistory() {
+    populateCalculatorSessions();
 
-// LOGOUT
-const logoutButton = document.getElementById("logoutButton");
+    const session = $("calculatorSession")?.value;
+    const semester = $("calculatorSemester")?.value;
 
-if (logoutButton) {
-    logoutButton.addEventListener("click", () => {
-        localStorage.removeItem("access_token");
-        showLoginScreen();
+    calculatorCourses = allCourses.filter(course =>
+        course.academic_session === session &&
+        course.semester === semester
+    );
+
+    renderCalculatorCourses();
+
+    if (!calculatorCourses.length) {
+        showMessage(
+            "calculatorHistoryMessage",
+            "No courses found for this semester. Add courses under Academic Records first.",
+            "error"
+        );
+    } else {
+        showMessage(
+            "calculatorHistoryMessage",
+            `${calculatorCourses.length} course(s) loaded from your academic history.`,
+            "success"
+        );
+    }
+}
+
+function renderCalculatorCourses() {
+    const container = $("courseInputs");
+
+    if (!container) return;
+
+    container.innerHTML = "";
+
+    if (!calculatorCourses.length) {
+        container.innerHTML = `
+            <p class="empty-state">
+                No courses available for this semester.
+            </p>
+        `;
+
+        return;
+    }
+
+    calculatorCourses.forEach(course => {
+        const row = document.createElement("div");
+
+        row.className = "course-row";
+
+        row.innerHTML = `
+            <input
+                type="text"
+                class="course-code"
+                value="${escapeHTML(course.course_code)}"
+                readonly
+            >
+
+            <input
+                type="text"
+                class="course-name"
+                value="${escapeHTML(course.course_name)}"
+                readonly
+            >
+
+            <input
+                type="number"
+                class="course-unit"
+                value="${Number(course.credit_unit)}"
+                readonly
+            >
+
+            <input
+                type="number"
+                class="course-score"
+                value="${Number(course.score)}"
+                min="0"
+                max="100"
+                readonly
+            >
+        `;
+
+        container.appendChild(row);
     });
 }
 
+$("calculatorSession")?.addEventListener(
+    "change",
+    loadCalculatorHistory
+);
 
-// SCHOLARTRACK THEME SWITCHER
+$("calculatorSemester")?.addEventListener(
+    "change",
+    loadCalculatorHistory
+);
 
-const darkStylesheet = document.getElementById("darkModeStylesheet");
+$("refreshCalculator")?.addEventListener("click", async () => {
+    await loadCourses();
+    loadCalculatorHistory();
+});
 
-const themeButtons = [
-    document.getElementById("themeToggle"),
-    document.getElementById("authThemeToggle")
-].filter(Boolean);
+$("resetCalculator")?.addEventListener("click", () => {
+    calculatorCourses = [];
 
-const savedTheme = localStorage.getItem("scholartrack-theme") || "dark";
+    renderCalculatorCourses();
 
-function applyTheme(theme) {
-    darkStylesheet.disabled = theme !== "dark";
+    $("gpaResult").textContent = "0.00";
+    $("resultUnits").textContent = "0";
+    $("resultPassed").textContent = "0";
+    $("resultFailed").textContent = "0";
 
-    themeButtons.forEach(button => {
-        button.textContent =
-            theme === "dark" ? "☀️ Light Mode" : "🌙 Dark Mode";
-    });
+    $("courseResults").innerHTML = "";
 
-    localStorage.setItem("scholartrack-theme", theme);
+    $("courseResultsCard")?.classList.add("hidden");
+
+    clearMessage("calculatorMessage");
+
+    showMessage(
+        "calculatorHistoryMessage",
+        "Calculator cleared. Your academic records are still safe.",
+        "success"
+    );
+});
+
+
+$("addCourse")?.addEventListener("click", () => {
+    const container = $("courseInputs");
+
+    if (!container) return;
+
+    const row = document.createElement("div");
+
+    row.className = "course-row";
+
+    row.innerHTML = `
+        <input type="text" class="course-code" placeholder="Course code">
+        <input type="text" class="course-name" placeholder="Course name">
+        <input type="number" class="course-unit" placeholder="Units" min="1">
+        <input type="number" class="course-score" placeholder="Score" min="0" max="100">
+    `;
+
+    container.appendChild(row);
+});
+
+
+$("calculateGPA")?.addEventListener("click", () => {
+
+    const rows = document.querySelectorAll(
+        "#courseInputs .course-row"
+    );
+
+    const courses = [];
+
+    for (const row of rows) {
+
+        const unitInput = row.querySelector(".course-unit");
+        const scoreInput = row.querySelector(".course-score");
+
+        const unit = Number(unitInput.value);
+        const score = Number(scoreInput.value);
+
+        if (
+            !unitInput.value ||
+            !scoreInput.value ||
+            !Number.isInteger(unit) ||
+            unit < 1 ||
+            !Number.isFinite(score) ||
+            score < 0 ||
+            score > 100
+        ) {
+            showMessage(
+                "calculatorMessage",
+                "Please enter valid credit units and scores."
+            );
+
+            return;
+        }
+
+        courses.push({
+            course_code: row.querySelector(".course-code").value,
+            course_name: row.querySelector(".course-name").value,
+            credit_unit: unit,
+            score: score
+        });
+    }
+
+    if (!courses.length) {
+        showMessage(
+            "calculatorMessage",
+            "Add or load at least one course."
+        );
+
+        return;
+    }
+
+    const totalUnits = courses.reduce(
+        (sum, course) => sum + course.credit_unit,
+        0
+    );
+
+    const totalPoints = courses.reduce(
+        (sum, course) =>
+            sum + gradePoint(course.score) * course.credit_unit,
+        0
+    );
+
+    const gpa = totalPoints / totalUnits;
+
+    const passed = courses.filter(
+        course => course.score >= 40
+    ).length;
+
+    const failed = courses.length - passed;
+
+    $("gpaResult").textContent = gpa.toFixed(2);
+    $("resultUnits").textContent = totalUnits;
+    $("resultPassed").textContent = passed;
+    $("resultFailed").textContent = failed;
+
+    $("courseResultsCard")?.classList.remove("hidden");
+
+    $("courseResults").innerHTML = courses.map(course => `
+        <tr>
+            <td>${escapeHTML(course.course_code || "—")}</td>
+            <td>${course.credit_unit}</td>
+            <td>${course.score}</td>
+            <td>${gradeFromScore(course.score)}</td>
+            <td>${gradePoint(course.score) * course.credit_unit}</td>
+        </tr>
+    `).join("");
+
+    clearMessage("calculatorMessage");
+});
+
+
+/* ==========================================
+   DASHBOARD
+========================================== */
+
+function updateDashboard() {
+    if (!allCourses.length) {
+        $("dashboardGPA").textContent = "0.00";
+        $("dashboardCGPA").textContent = "0.00";
+        $("dashboardCourseCount").textContent = "0";
+
+        if ($("dashboardCourses")) {
+            $("dashboardCourses").innerHTML = `
+                <tr>
+                    <td colspan="5" class="empty-state">
+                        Your course records will appear here.
+                    </td>
+                </tr>
+            `;
+        }
+
+        return;
+    }
+
+    const selectedSession =
+        $("academicSessionSelect")?.value || "2026/2027";
+
+    const selectedSemester =
+        $("semesterSelect")?.value || "First Semester";
+
+    const semesterCourses = allCourses.filter(course =>
+        course.academic_session === selectedSession &&
+        course.semester === selectedSemester
+    );
+
+    const calculate = courses => {
+        const units = courses.reduce(
+            (total, course) => total + Number(course.credit_unit),
+            0
+        );
+
+        const points = courses.reduce(
+            (total, course) =>
+                total +
+                gradePoint(Number(course.score)) *
+                Number(course.credit_unit),
+            0
+        );
+
+        return units ? points / units : 0;
+    };
+
+    const gpa = calculate(semesterCourses);
+    const cgpa = calculate(allCourses);
+
+    $("dashboardGPA").textContent = gpa.toFixed(2);
+    $("dashboardCGPA").textContent = cgpa.toFixed(2);
+
+    $("dashboardCourseCount").textContent = allCourses.length;
+
+    if ($("dashboardCourses")) {
+        const recentCourses = [...allCourses].reverse().slice(0, 5);
+
+        $("dashboardCourses").innerHTML = recentCourses.map(course => `
+            <tr>
+                <td>${escapeHTML(course.course_code)}</td>
+                <td>${escapeHTML(course.course_name)}</td>
+                <td>${course.credit_unit}</td>
+                <td>${course.score}</td>
+                <td>${gradeFromScore(Number(course.score))}</td>
+            </tr>
+        `).join("");
+    }
 }
 
-applyTheme(savedTheme);
+$("academicSessionSelect")?.addEventListener("change", updateDashboard);
+$("semesterSelect")?.addEventListener("change", updateDashboard);
 
-themeButtons.forEach(button => {
-    button.addEventListener("click", () => {
-        const currentTheme =
-            darkStylesheet.disabled ? "light" : "dark";
 
-        applyTheme(currentTheme === "dark" ? "light" : "dark");
-    });
+/* ==========================================
+   THEME SWITCHER
+========================================== */
+
+function toggleTheme() {
+    document.body.classList.toggle("dark-mode");
+
+    const isDark = document.body.classList.contains("dark-mode");
+
+    localStorage.setItem("scholartrack_theme", isDark ? "dark" : "light");
+}
+
+$("themeToggle")?.addEventListener("click", toggleTheme);
+$("authThemeToggle")?.addEventListener("click", toggleTheme);
+
+function loadTheme() {
+    const savedTheme = localStorage.getItem("scholartrack_theme");
+
+    if (savedTheme === "dark") {
+        document.body.classList.add("dark-mode");
+    }
+}
+
+loadTheme();
+
+
+/* ==========================================
+   CONNECTION STATUS
+========================================== */
+
+function updateConnectionStatus(connected) {
+    const indicator = $("statusIndicator");
+    const text = $("apiStatus");
+
+    if (indicator) {
+        indicator.style.background = connected ? "#568b70" : "#c34e65";
+    }
+
+    if (text) {
+        text.textContent = connected ? "Connected" : "Disconnected";
+    }
+}
+
+
+/* ==========================================
+   LOGOUT
+========================================== */
+
+function logout(redirect = true) {
+    token = null;
+    currentStudent = null;
+    allCourses = [];
+
+    localStorage.removeItem("scholartrack_token");
+
+    if (redirect) {
+        showAuthentication();
+        showLoginForm();
+    }
+}
+
+$("logoutButton")?.addEventListener("click", () => logout());
+
+
+/* ==========================================
+   APPLICATION START
+========================================== */
+
+document.addEventListener("DOMContentLoaded", () => {
+    if (token) {
+        initializeApp();
+    } else {
+        showAuthentication();
+    }
 });
