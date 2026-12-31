@@ -10,7 +10,7 @@ The platform allows students to manage their course information and calculate th
 
 ---
 
-## 🌐 Live Application
+## Live Application
 
 - **Website:** https://scholartrack-pink.vercel.app
 - **API:** https://scholartrack-api-uh89.onrender.com
@@ -18,7 +18,7 @@ The platform allows students to manage their course information and calculate th
 
 ---
 
-## ✨ Features
+##  Features
 
 - **User Authentication:** Create an account and securely log in.
 - **Student Records:** Manage individual academic information.
@@ -32,7 +32,7 @@ The platform allows students to manage their course information and calculate th
 
 ---
 
-## 🛠️ Technologies Used
+##  Technologies Used
 
 ScholarTrack is built using the following technologies:
 
@@ -58,7 +58,7 @@ ScholarTrack is built using the following technologies:
 
 ---
 
-## 📂 Project Structure
+##  Project Structure
 
 ```text
 Student GPA Calculator/
@@ -91,7 +91,7 @@ Student GPA Calculator/
 
 ---
 
-## ⚙️ Running Locally
+##  Running Locally
 
 To run ScholarTrack locally:
 
@@ -170,7 +170,7 @@ Open `frontend/index.html` using a local development server, such as the VS Code
 
 ---
 
-## 🗺️ Development Roadmap
+##  Development Roadmap
 
 ScholarTrack is an evolving project. Future versions may introduce:
 
@@ -187,7 +187,7 @@ Features will be introduced progressively as the project develops.
 
 ---
 
-## 📌 Current Version
+##  Current Version
 
 **Version:** 1.0.0  
 **Status:** First deployment completed  
@@ -197,7 +197,7 @@ ScholarTrack V1.0 establishes the foundation of the platform, including user aut
 
 ---
 
-## 👩🏽‍💻 About the Project
+##  About the Project
 
 ScholarTrack is also a personal software development journey.
 
