@@ -1,4 +1,4 @@
-# ScholarTrack 🎓
+# ScholarTrack 
 
 ### Your Academic Journey, Organised.
 
@@ -211,4 +211,4 @@ This is only the beginning.
 
 ---
 
-### Built with curiosity, learning, and continuous improvement. 🚀
+### Built with curiosity, learning, and continuous improvement. 
